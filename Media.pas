@@ -1,22 +1,21 @@
 unit Media;
 
 interface
- uses
-  System.SysUtils, System.Types, System.UITypes, System.Classes, ShlObj,
-  System.Variants, System.Win.Registry, FMX.Gestures, IdBaseComponent,
-  FMX.Types, FMX.Controls, FMX.Forms, FMX.Dialogs, FMX.Ani, FMX.Layouts,
+
+uses
+  System.SysUtils, System.Types, System.UITypes, System.Classes,
+  System.Variants, System.Rtti, System.Math, System.IOUtils, System.SyncObjs,
+  Winapi.Windows, Winapi.ShellAPI,
+  FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.Dialogs, FMX.Layouts,
   FMX.StdCtrls, FMX.Controls.Presentation, FMX.ExtCtrls, FMX.ScrollBox,
-  WinAPI.PsAPI, System.Math, System.StrUtils, FMX.Memo, WinAPI.Windows,
-  System.IOUtils, System.SyncObjs,
-  TlHelp32, System.Rtti, FMX.Graphics, FMX.Grid.Style, FMX.Grid, FMX.TabControl,
-  FMX.Edit,   FMX.Objects, FMX.ListBox, FMX.EditBox, FMX.SpinBox,
-   FMX.Menus, Inifiles, ShellApi,   FMX.Media,
-  System.Threading, System.DateUtils, FMX.Memo.Types,
-  ActiveX, ComObj;
-
-
+  FMX.Grid.Style, FMX.Grid, FMX.Edit, FMX.EditBox, FMX.SpinBox, FMX.Objects;
 
 type
+  TJob = record
+    Row: Integer;
+    Path: string;
+  end;
+
   TForm1 = class(TForm)
     Button1: TButton;
     Button2: TButton;
@@ -27,22 +26,13 @@ type
     StringColumn3: TStringColumn;
     StringColumn4: TStringColumn;
     StringColumn5: TStringColumn;
+    StringColumn6: TStringColumn;
     OpenDialog1: TOpenDialog;
     Button4: TButton;
     SpinBox1: TSpinBox;
     Label1: TLabel;
-    Label2: TLabel;
-    Label3: TLabel;
-    ComboBox1: TComboBox;
-    ComboBox2: TComboBox;
-    SaveDialog1: TSaveDialog;
     Edit1: TEdit;
     Label4: TLabel;
-    ListBoxItem1: TListBoxItem;
-    ListBoxItem2: TListBoxItem;
-    ListBoxItem3: TListBoxItem;
-    ListBoxItem5: TListBoxItem;
-    ListBoxItem6: TListBoxItem;
     SearchEditButton1: TSearchEditButton;
     Button5: TButton;
     Label5: TLabel;
@@ -56,373 +46,320 @@ type
     ImageViewer1: TImageViewer;
     Label45: TLabel;
     Label6: TLabel;
+    Label8: TLabel;
     Label9: TLabel;
     Label10: TLabel;
     procedure Button1Click(Sender: TObject);
-    procedure Button4Click(Sender: TObject);
-    procedure FormCreate(Sender: TObject);
-    procedure SearchEditButton1Click(Sender: TObject);
     procedure Button2Click(Sender: TObject);
+    procedure Button3Click(Sender: TObject);
+    procedure Button4Click(Sender: TObject);
     procedure Button5Click(Sender: TObject);
     procedure Button10Click(Sender: TObject);
     procedure Button11Click(Sender: TObject);
     procedure paypalClick(Sender: TObject);
-    procedure Button3Click(Sender: TObject);
-    procedure FormClose(Sender: TObject; var Action: TCloseAction);
-
+    procedure SearchEditButton1Click(Sender: TObject);
+    procedure FormCreate(Sender: TObject);
+    procedure FormCloseQuery(Sender: TObject; var CanClose: Boolean);
   private
-    { Private declarations }
+    FJobs: array of TJob;
+    FNext: Integer;
+    FActive: Integer;
+    FClosing: Boolean;
+    FOutDir: string;
+    procedure SetButtons(Value: Boolean);
+    procedure WorkerDone(Sender: TObject);
   public
-    { Public declarations }
+    function NextJob(out Job: TJob): Boolean;
   end;
 
 var
   Form1: TForm1;
 
-
-
 implementation
 
 {$R *.fmx}
 
- uses
- functions,Threading;
+uses
+  Codecs;
 
+const
+  COL_NUM = 0;
+  COL_NAME = 1;
+  COL_SIZE = 2;
+  COL_STATUS = 3;
+  COL_TYPE = 4;
+  COL_PATH = 5;
 
-var
-  Sync: TCriticalSection;
-  Task: TTask; // declaration
-
-
-function encode(Index: Integer): string;
-var
-container,cmdline: string;
-begin
-      if (Form1.Combobox1.itemindex = 0) and (Form1.Combobox2.itemindex = 0) then
-      begin
-           container:='.brn';
-           cmdline  :=' c ';
-      end;
-       if (Form1.Combobox1.itemindex = 1) and (Form1.Combobox2.itemindex = 0) then
-      begin
-           container:='.jpg';
-           cmdline  :=' d ';
-      end;
-       if (Form1.Combobox1.itemindex = 0) and (Form1.Combobox2.itemindex = 1) then
-      begin
-           container:='.mpz';
-           cmdline  :=' c ';
-      end;
-       if (Form1.Combobox1.itemindex = 1) and (Form1.Combobox2.itemindex = 1) then
-      begin
-           container:='.mp3';
-           cmdline  :=' d  ';
-      end;
-        if (Form1.Combobox1.itemindex = 0) and (Form1.Combobox2.itemindex = 2) then
-      begin
-           container:='.wv';
-           cmdline  :=' -hh -x3  ';
-      end;
-       if (Form1.Combobox1.itemindex = 1) and (Form1.Combobox2.itemindex = 2) then
-      begin
-           container:='.wav';
-           cmdline  :=' ';
-      end;
-
-        result := cmdline + '"' + Form1.StringGrid1.Cells
-                                  [4, index] + Form1.StringGrid1.Cells[1, index] + '" ' +  ' "'
-                                 + Form1.Edit1.text + ExtractFilenameOnlyWithoutExt
-                             (Form1.StringGrid1.Cells[1, index])+container+'"';
-
- end;
-
-procedure transcode(method: string;Index: Integer);
-var
-  encoder: string;
-begin
-
-  Sync.Acquire;
-  try
-    encoder:= encode(index);
-  finally
-    Sync.Release;
+type
+  TWorker = class(TThread)
+  private
+    FJob: TJob;
+    FStatus: string;
+    procedure ShowStatus;
+    procedure Report(const Status: string);
+  protected
+    procedure Execute; override;
   end;
- // RunProcess(prog, index, args);
-   Exec (method,encoder,'.\');
 
+var
+  SaveLock: TCriticalSection;
+
+function SizeText(const FileName: string): string;
+var
+  F: TFileStream;
+begin
+  F := TFileStream.Create(FileName, fmOpenRead or fmShareDenyNone);
+  try
+    if F.Size < 1024 * 1024 then
+      Result := Format('%.1f KB', [F.Size / 1024])
+    else
+      Result := Format('%.2f MB', [F.Size / (1024 * 1024)]);
+  finally
+    F.Free;
+  end;
 end;
 
- procedure TForm1.Button4Click(Sender: TObject);
-var
-k: boolean;
-l: Integer;
-method:string;
+procedure OpenUrl(const Url: string);
 begin
+  ShellExecute(0, 'open', PChar(Url), nil, nil, SW_SHOWNORMAL);
+end;
 
-      Sync.Acquire;
+procedure SaveOutput(const Base, Ext: string; const Data: TBytes);
+var
+  FileName: string;
+  N: Integer;
+begin
+  SaveLock.Enter;
   try
-
-     if (Form1.Combobox1.itemindex = 0) and (Form1.Combobox2.itemindex = 0) then
-      begin
-        for l := 0 to StringGrid1.RowCount - 1 do
-          begin
-           k:=isjpg(LoadFileToBytes(StringGrid1.Cells[4, l]+StringGrid1.Cells[1, l]));
-           if k= false then StringGrid1.Cells[3, l] := 'Invalid';
-           method:='fox_brunsli.exe';
-          end;
-      end;
-       if (Form1.Combobox1.itemindex = 1) and (Form1.Combobox2.itemindex = 0) then
-      begin
-           for l := 0 to StringGrid1.RowCount - 1 do
-          begin
-           k:=isbrunsli(LoadFileToBytes(StringGrid1.Cells[4, l]+StringGrid1.Cells[1, l]));
-           if k= false then StringGrid1.Cells[3, l] := 'Invalid';
-           method:='fox_brunsli.exe';
-          end;
-      end;
-            if (Form1.Combobox1.itemindex = 0) and (Form1.Combobox2.itemindex = 1) then
-      begin
-                 for l := 0 to StringGrid1.RowCount - 1 do
-          begin
-           k:=ismp3(LoadFileToBytes(StringGrid1.Cells[4, l]+StringGrid1.Cells[1, l]));
-           if k= false then StringGrid1.Cells[3, l] := 'Invalid';
-           method:='fox_mpz.exe';
-          end;
-      end;
-       if (Form1.Combobox1.itemindex = 1) and (Form1.Combobox2.itemindex = 1) then
-      begin
-            for l := 0 to StringGrid1.RowCount - 1 do
-          begin
-           k:=ismpz(LoadFileToBytes(StringGrid1.Cells[4, l]+StringGrid1.Cells[1, l]));
-           if k= false then StringGrid1.Cells[3, l] := 'Invalid';
-           method:='fox_mpz.exe';
-          end;
-      end;
-        if (Form1.Combobox1.itemindex = 0) and (Form1.Combobox2.itemindex = 2) then
-      begin
-                  for l := 0 to StringGrid1.RowCount - 1 do
-          begin
-           k:=iswav(LoadFileToBytes(StringGrid1.Cells[4, l]+StringGrid1.Cells[1, l]));
-           if k= false then StringGrid1.Cells[3, l] := 'Invalid';
-           method:='fox_wavpack.exe';
-          end;
-
-      end;
-       if (Form1.Combobox1.itemindex = 1) and (Form1.Combobox2.itemindex = 2) then
-      begin
-          for l := 0 to StringGrid1.RowCount - 1 do
-          begin
-           k:=iswavpack(LoadFileToBytes(StringGrid1.Cells[4, l]+StringGrid1.Cells[1, l]));
-           if k= false then StringGrid1.Cells[3, l] := 'Invalid';
-           method:='fox_wv.exe';
-          end;
-      end;
-
-  finally
-    Sync.Release;
-  end;
-
-  Button1.Enabled := false;
-  Button2.Enabled := false;
-  Button3.Enabled := false;
-  Button4.Enabled := false;
-  Combobox1.Enabled := false;
-  Combobox2.Enabled := false;
-  Task.Perform(
-    procedure
-    var
-      i, J: Integer;
-      Tasks: array of TTask;
+    FileName := Base + Ext;
+    N := 1;
+    while FileExists(FileName) do
     begin
-
-      if round(Form1.SpinBox1.Value) > Form1.StringGrid1.RowCount then
-        Form1.SpinBox1.Value := Form1.StringGrid1.RowCount;
-      SetLength(Tasks, round(Form1.SpinBox1.Value)); // number of instances
-      for i := Low(Tasks) to High(Tasks) do
-      begin
-        Tasks[i] := TTask.Create;
-        Tasks[i].Perform(
-          procedure(X: IntPtr)
-          begin
-
-                 if Form1.StringGrid1.Cells[3, X] = 'Pending' then
-              begin
-                   transcode(method,X);
-                   Form1.StringGrid1.Cells[3, X] := 'Done';
-
-               end;
-          end);
-      end;
-      for i := 0 to StringGrid1.RowCount - 1 do
-      begin
-        J := WaitForAny(Tasks);  // wait for any thread that is finished
-        Tasks[J].Update(i);      // Update the value to pass to transcode function
-        Tasks[J].Start;          // start thread
-      end;
-      WaitForAll(Tasks);
-      for i := Low(Tasks) to High(Tasks) do Tasks[i].free;
-        Form1.BeginUpdate;
-        Button1.Enabled := true;
-        Button2.Enabled := true;
-        Button3.Enabled := true;
-        Button4.Enabled := true;
-        Combobox1.Enabled := true;
-        Combobox2.Enabled := true;
-        Form1.EndUpdate;
-    end);
-  Task.Start;
+      FileName := Format('%s (%d)%s', [Base, N, Ext]);
+      Inc(N);
+    end;
+    try
+      TFile.WriteAllBytes(FileName, Data);
+    except
+      System.SysUtils.DeleteFile(FileName);
+      raise;
+    end;
+  finally
+    SaveLock.Leave;
+  end;
 end;
 
-
- procedure TForm1.Button2Click(Sender: TObject);
+procedure ProcessFile(const FileName, OutDir: string);
 var
-  i, X, y: Integer;
+  Kind: TMediaType;
+  Data: TBytes;
 begin
-  StringGrid1.BeginUpdate;
-  if StringGrid1.RowCount > 0 then
+  Kind := DetectMedia(FileName);
+  if Kind = mtUnknown then
+    raise EMediaError.Create('Invalid file');
+  Data := ConvertMedia(Kind, TFile.ReadAllBytes(FileName));
+  SaveOutput(OutDir + ChangeFileExt(ExtractFileName(FileName), ''),
+    OutputExt[Kind], Data);
+end;
+
+{ TWorker }
+
+procedure TWorker.ShowStatus;
+begin
+  Form1.StringGrid1.Cells[COL_STATUS, FJob.Row] := FStatus;
+end;
+
+procedure TWorker.Report(const Status: string);
+begin
+  FStatus := Status;
+  Synchronize(ShowStatus);
+end;
+
+procedure TWorker.Execute;
+begin
+  while Form1.NextJob(FJob) do
   begin
-    if StringGrid1.Selected <> StringGrid1.RowCount - 1 then
-    begin
-      y := 0;
-      repeat
-        for X := 0 to (StringGrid1.ColumnCount - 1) do
-          StringGrid1.Cells[X, StringGrid1.Selected + y] :=
-            StringGrid1.Cells[X, StringGrid1.Selected + (y + 1)];
-        y := y + 1;
-      until StringGrid1.Selected + y = StringGrid1.RowCount - 1;
+    Report('Working');
+    try
+      ProcessFile(FJob.Path, Form1.FOutDir);
+      Report('Done');
+    except
+      on E: Exception do
+        Report('Error: ' + E.Message);
     end;
-    for X := 0 to (StringGrid1.ColumnCount - 1) do
-    begin
-      StringGrid1.Cells[X, StringGrid1.RowCount - 1] := '';
-    end;
-    StringGrid1.RowCount := StringGrid1.RowCount - 1;
-    if StringGrid1.Selected <> 0 then
-      StringGrid1.Selected := StringGrid1.Selected - 1;
   end;
-
-  for i := 0 to StringGrid1.RowCount - 1 do
-    StringGrid1.Cells[0, i] := IntToStr(i + 1);
-  StringGrid1.EndUpdate;
 end;
 
+{ TForm1 }
+
+procedure TForm1.FormCreate(Sender: TObject);
+begin
+  SpinBox1.Min := 1;
+  SpinBox1.Max := TThread.ProcessorCount;
+  SpinBox1.Value := TThread.ProcessorCount;
+ // Edit1.Text := TPath.Combine(TPath.GetDocumentsPath, 'Fox Engine');
+end;
+
+function TForm1.NextJob(out Job: TJob): Boolean;
+var
+  I: Integer;
+begin
+  I := TInterlocked.Increment(FNext) - 1;
+  Result := not FClosing and (I < Length(FJobs));
+  if Result then
+    Job := FJobs[I];
+end;
+
+procedure TForm1.SetButtons(Value: Boolean);
+begin
+  Button1.Enabled := Value;
+  Button2.Enabled := Value;
+  Button3.Enabled := Value;
+  Button4.Enabled := Value;
+  SearchEditButton1.Enabled := Value;
+end;
+
+procedure TForm1.WorkerDone(Sender: TObject);
+begin
+  Dec(FActive);
+  if FActive > 0 then
+    Exit;
+  SetButtons(True);
+  if FClosing then
+    Close;
+end;
+
+procedure TForm1.Button1Click(Sender: TObject);
+var
+  FileName, Skipped: string;
+  Kind: TMediaType;
+  Row: Integer;
+begin
+  if not OpenDialog1.Execute then
+    Exit;
+  Skipped := '';
+  for FileName in OpenDialog1.Files do
+  begin
+    Kind := DetectMedia(FileName);
+    if Kind = mtUnknown then
+    begin
+      Skipped := Skipped + sLineBreak + ExtractFileName(FileName);
+      Continue;
+    end;
+    Row := StringGrid1.RowCount;
+    StringGrid1.RowCount := Row + 1;
+    StringGrid1.Cells[COL_NUM, Row] := IntToStr(Row + 1);
+    StringGrid1.Cells[COL_NAME, Row] := ExtractFileName(FileName);
+    StringGrid1.Cells[COL_SIZE, Row] := SizeText(FileName);
+    StringGrid1.Cells[COL_STATUS, Row] := 'Pending';
+    StringGrid1.Cells[COL_TYPE, Row] := MediaName[Kind];
+    StringGrid1.Cells[COL_PATH, Row] := ExtractFilePath(FileName);
+  end;
+  if Skipped <> '' then
+    ShowMessage('Skipped, not valid files:' + Skipped);
+end;
+
+procedure TForm1.Button2Click(Sender: TObject);
+var
+  X, Y: Integer;
+begin
+  if (StringGrid1.Selected < 0) or (StringGrid1.Selected >= StringGrid1.RowCount) then
+    Exit;
+  StringGrid1.BeginUpdate;
+  try
+    for Y := StringGrid1.Selected to StringGrid1.RowCount - 2 do
+      for X := COL_NAME to COL_PATH do
+        StringGrid1.Cells[X, Y] := StringGrid1.Cells[X, Y + 1];
+    StringGrid1.RowCount := StringGrid1.RowCount - 1;
+  finally
+    StringGrid1.EndUpdate;
+  end;
+end;
 
 procedure TForm1.Button3Click(Sender: TObject);
-Var
-  i: Integer;
+var
+  I: Integer;
 begin
+  for I := 0 to StringGrid1.RowCount - 1 do
+    StringGrid1.Cells[COL_STATUS, I] := 'Pending';
+end;
 
-  for i := 0 to StringGrid1.RowCount - 1 do
+procedure TForm1.Button4Click(Sender: TObject);
+var
+  I, N: Integer;
+  Worker: TWorker;
+begin
+  SetLength(FJobs, StringGrid1.RowCount);
+  N := 0;
+  for I := 0 to StringGrid1.RowCount - 1 do
+    if StringGrid1.Cells[COL_STATUS, I] = 'Pending' then
+    begin
+      FJobs[N].Row := I;
+      FJobs[N].Path := StringGrid1.Cells[COL_PATH, I] + StringGrid1.Cells[COL_NAME, I];
+      Inc(N);
+    end;
+  SetLength(FJobs, N);
+  if N = 0 then
+    Exit;
+
+  FOutDir := IncludeTrailingPathDelimiter(Edit1.Text);
+  ForceDirectories(FOutDir);
+  FNext := 0;
+  FActive := Min(N, Round(SpinBox1.Value));
+  SetButtons(False);
+  for I := 1 to FActive do
   begin
-    StringGrid1.Cells[3, i] := 'Pending';
+    Worker := TWorker.Create(True);
+    Worker.FreeOnTerminate := True;
+    Worker.OnTerminate := WorkerDone;
+    Worker.Start;
   end;
 end;
 
 procedure TForm1.Button5Click(Sender: TObject);
 begin
-         if IsExeRunning('fox_packmp3.exe') = True then  KillTask('fox_packmp3.exe');
-         if IsExeRunning('fox_wavpack.exe') = True then  KillTask('fox_wavpack.exe');
-         if IsExeRunning('fox_wv.exe') = True then  KillTask('fox_wv.exe');
-         if IsExeRunning('fox_lepton.exe') = True then  KillTask('fox_lepton.exe');
-         if IsExeRunning('fox_brunsli.exe') = True then  KillTask('fox_brunsli.exe');
-        application.Terminate;
+  Close;
 end;
 
-procedure TForm1.Button10Click(Sender: TObject);
-var
-  URL: string;
+procedure TForm1.FormCloseQuery(Sender: TObject; var CanClose: Boolean);
 begin
-  URL := 'https://www.patreon.com/foxsuite';
-  URL := StringReplace(URL, '"', '%22', [rfReplaceAll]);
-  ShellExecute(0, 'open', PChar(URL), nil, nil, SW_SHOWNORMAL);
-
-end;
-
-procedure TForm1.Button11Click(Sender: TObject);
-var
-  URL: string;
-begin
-  URL := 'https://www.youtube.com/@jimmertzos3967';
-  URL := StringReplace(URL, '"', '%22', [rfReplaceAll]);
-  ShellExecute(0, 'open', PChar(URL), nil, nil, SW_SHOWNORMAL);
-end;
-
-procedure TForm1.Button1Click(Sender: TObject);
-var
-  L: Integer;
-begin
-  if (OpenDialog1.Execute()) then
+  CanClose := FActive = 0;
+  if not CanClose then
   begin
-    for L := 0 to OpenDialog1.Files.Count - 1 do
-    begin
-       StringGrid1.RowCount := StringGrid1.RowCount + 1;
-       StringGrid1.Selected := StringGrid1.RowCount - 1;
-         StringGrid1.Cells[0, StringGrid1.Selected] :=
-         inttostr(StringGrid1.RowCount);
-         StringGrid1.Cells[1, StringGrid1.Selected] :=
-         ExtractFileName(OpenDialog1.Files.Strings[L]);
-         StringGrid1.Cells[2, StringGrid1.Selected] :=
-         ConvertKB2TB(FileSize(OpenDialog1.Files.Strings[L]) div 1024);
-         StringGrid1.Cells[3, StringGrid1.Selected] := 'Pending';
-         StringGrid1.Cells[4, StringGrid1.Selected] :=
-         ExtractFilePath(OpenDialog1.Files.Strings[L]);
-    end;
+    FClosing := True;
+    Caption := 'Finishing current files...';
   end;
-end;
-
-
-
-procedure TForm1.FormClose(Sender: TObject; var Action: TCloseAction);
-begin
-         if IsExeRunning('fox_packmp3.exe') = True then  KillTask('fox_packmp3.exe');
-         if IsExeRunning('fox_wavpack.exe') = True then  KillTask('fox_wavpack.exe');
-         if IsExeRunning('fox_wv.exe') = True then  KillTask('fox_wv.exe');
-         if IsExeRunning('fox_lepton.exe') = True then  KillTask('fox_lepton.exe');
-         if IsExeRunning('fox_brunsli.exe') = True then  KillTask('fox_brunsli.exe');
-         if IsExeRunning('mpz.exe') = True then  KillTask('mpz.exe');
-         application.Terminate;
-end;
-
-procedure TForm1.FormCreate(Sender: TObject);
-begin
-      SpinBox1.Min := 1;
-      SpinBox1.Max := GetCPUThreads;
-      SpinBox1.value := GetCPUThreads;
-
-
-
-      Edit1.text := (GetSpecialFolder(CSIDL_MYDocuments));
-      Edit1.text := (Edit1.text + '\Fox Engine\');
-      if not TDirectory.Exists(Edit1.text) then
-      TDirectory.CreateDirectory(Edit1.text);
-end;
-
-procedure TForm1.paypalClick(Sender: TObject);
-var
-  URL: string;
-begin
-  URL := 'https://www.paypal.me/jimimertzos/25';
-  URL := StringReplace(URL, '"', '%22', [rfReplaceAll]);
-  ShellExecute(0, 'open', PChar(URL), nil, nil, SW_SHOWNORMAL);
 end;
 
 procedure TForm1.SearchEditButton1Click(Sender: TObject);
 var
   Dir: string;
 begin
-  begin
-    SaveDialog1.Filename := '';
-    if SelectDirectory('', '', Dir) then
-      Edit1.text := Dir;
-  end;
+  if SelectDirectory('', '', Dir) then
+    Edit1.Text := Dir;
+end;
+
+procedure TForm1.Button10Click(Sender: TObject);
+begin
+  OpenUrl('https://www.patreon.com/foxsuite');
+end;
+
+procedure TForm1.Button11Click(Sender: TObject);
+begin
+  OpenUrl('https://www.youtube.com/@jimmertzos3967');
+end;
+
+procedure TForm1.paypalClick(Sender: TObject);
+begin
+  OpenUrl('https://www.paypal.me/jimimertzos/25');
 end;
 
 initialization
 
-Sync := TCriticalSection.Create;
-Task := TTask.Create;
+SaveLock := TCriticalSection.Create;
 
 finalization
 
-Sync.free;
+SaveLock.Free;
 
 end.

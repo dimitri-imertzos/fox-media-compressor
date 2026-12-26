@@ -5,13 +5,13 @@ object Form1: TForm1
   BorderStyle = Single
   Caption = 'Fox Lossless Media Compressor'
   ClientHeight = 615
-  ClientWidth = 760
+  ClientWidth = 860
   StyleBook = StyleBook1
   FormFactor.Width = 320
   FormFactor.Height = 480
   FormFactor.Devices = [Desktop]
   OnCreate = FormCreate
-  OnClose = FormClose
+  OnCloseQuery = FormCloseQuery
   DesignerMasterStyle = 0
   object Button1: TButton
     StyledSettings = [Family, Size]
@@ -44,13 +44,13 @@ object Form1: TForm1
     ClipChildren = True
     Position.X = 16.000000000000000000
     Position.Y = 48.000000000000000000
-    Size.Width = 729.000000000000000000
+    Size.Width = 834.000000000000000000
     Size.Height = 391.000000000000000000
     Size.PlatformDefault = False
     TabOrder = 10
     RowCount = 0
-    Options = [Editing, ColumnResize, ColumnMove, ColLines, RowLines, RowSelect, Tabs, Header, HeaderClick, AutoDisplacement]
-    Viewport.Width = 725.000000000000000000
+    Options = [ColumnResize, ColLines, RowLines, RowSelect, Tabs, Header, HeaderClick, AutoDisplacement]
+    Viewport.Width = 830.000000000000000000
     Viewport.Height = 366.000000000000000000
     object StringColumn1: TStringColumn
       Header = 'File'
@@ -68,6 +68,10 @@ object Form1: TForm1
     end
     object StringColumn4: TStringColumn
       Header = 'Status'
+      HeaderSettings.TextSettings.WordWrap = False
+    end
+    object StringColumn6: TStringColumn
+      Header = 'Filetype'
       HeaderSettings.TextSettings.WordWrap = False
     end
     object StringColumn5: TStringColumn
@@ -34493,6 +34497,9 @@ object Form1: TForm1
     Top = 176
   end
   object OpenDialog1: TOpenDialog
+    Filter = 
+      'Media files|*.mp3;*.jpg;*.jpeg;*.ogg;*.wav;*.pmp;*.pgp;*.ogp;*.w' +
+      'v|All files|*.*'
     Options = [ofHideReadOnly, ofAllowMultiSelect, ofEnableSizing]
     Left = 96
     Top = 232
@@ -34518,7 +34525,7 @@ object Form1: TForm1
     Max = 32.000000000000000000
     Value = 1.000000000000000000
     Position.X = 129.000000000000000000
-    Position.Y = 507.000000000000000000
+    Position.Y = 447.000000000000000000
     Size.Width = 100.000000000000000000
     Size.Height = 22.000000000000000000
     Size.PlatformDefault = False
@@ -34526,7 +34533,7 @@ object Form1: TForm1
   object Label1: TLabel
     StyledSettings = [Family]
     Position.X = 18.000000000000000000
-    Position.Y = 507.000000000000000000
+    Position.Y = 447.000000000000000000
     Size.Width = 119.000000000000000000
     Size.Height = 17.000000000000000000
     Size.PlatformDefault = False
@@ -34537,81 +34544,13 @@ object Form1: TForm1
     Text = 'Multithreading '
     TabOrder = 23
   end
-  object Label2: TLabel
-    StyledSettings = [Family]
-    Position.X = 18.000000000000000000
-    Position.Y = 477.000000000000000000
-    Size.Width = 103.000000000000000000
-    Size.Height = 17.000000000000000000
-    Size.PlatformDefault = False
-    TextSettings.Font.Size = 14.000000000000000000
-    TextSettings.Font.StyleExt = {00070000000000000004000000}
-    TextSettings.FontColor = claAqua
-    TextSettings.Trimming = None
-    Text = 'Compressor'
-    TabOrder = 18
-  end
-  object Label3: TLabel
-    StyledSettings = [Family]
-    Position.X = 18.000000000000000000
-    Position.Y = 447.000000000000000000
-    Size.Width = 103.000000000000000000
-    Size.Height = 17.000000000000000000
-    Size.PlatformDefault = False
-    TextSettings.Font.Size = 14.000000000000000000
-    TextSettings.Font.StyleExt = {00070000000000000004000000}
-    TextSettings.FontColor = claAqua
-    TextSettings.Trimming = None
-    Text = 'Action'
-    TabOrder = 17
-  end
-  object ComboBox1: TComboBox
-    ItemIndex = 0
-    Position.X = 129.000000000000000000
-    Position.Y = 447.000000000000000000
-    TabOrder = 25
-    object ListBoxItem1: TListBoxItem
-      IsSelected = True
-      Size.Width = 19.000000000000000000
-      Size.Height = 19.000000000000000000
-      Size.PlatformDefault = False
-      TabOrder = 0
-      Text = 'Compress'
-    end
-    object ListBoxItem2: TListBoxItem
-      TabOrder = 1
-      Text = 'Decompress'
-    end
-  end
-  object ComboBox2: TComboBox
-    ItemIndex = 0
-    Position.X = 129.000000000000000000
-    Position.Y = 477.000000000000000000
-    TabOrder = 24
-    object ListBoxItem3: TListBoxItem
-      IsSelected = True
-      Size.Width = 19.000000000000000000
-      Size.Height = 19.000000000000000000
-      Size.PlatformDefault = False
-      TabOrder = 0
-      Text = 'Brunsli'
-    end
-    object ListBoxItem5: TListBoxItem
-      TabOrder = 1
-      Text = 'Mpz Slimmer'
-    end
-    object ListBoxItem6: TListBoxItem
-      TabOrder = 2
-      Text = 'Wavpack'
-    end
-  end
   object Edit1: TEdit
     Touch.InteractiveGestures = [LongTap, DoubleTap]
     TabOrder = 27
     ReadOnly = True
     Position.X = 424.000000000000000000
     Position.Y = 8.000000000000000000
-    Size.Width = 314.000000000000000000
+    Size.Width = 428.000000000000000000
     Size.Height = 22.000000000000000000
     Size.PlatformDefault = False
     object SearchEditButton1: TSearchEditButton
@@ -34638,10 +34577,6 @@ object Form1: TForm1
     TextSettings.Trimming = None
     Text = 'Output:'
     TabOrder = 16
-  end
-  object SaveDialog1: TSaveDialog
-    Left = 92
-    Top = 119
   end
   object Button5: TButton
     StyledSettings = [Family, Size]
@@ -34683,7 +34618,7 @@ object Form1: TForm1
     OnClick = Button3Click
   end
   object paypal: TImageViewer
-    Position.X = 623.000000000000000000
+    Position.X = 708.000000000000000000
     Position.Y = 486.000000000000000000
     Size.Width = 113.000000000000000000
     Size.Height = 107.000000000000000000
@@ -35852,8 +35787,8 @@ object Form1: TForm1
     Viewport.Height = 103.000000000000000000
   end
   object Text1: TText
-    Position.X = 399.000000000000000000
-    Position.Y = 445.000000000000000000
+    Position.X = 515.000000000000000000
+    Position.Y = 447.000000000000000000
     Size.Width = 337.000000000000000000
     Size.Height = 17.000000000000000000
     Size.PlatformDefault = False
@@ -35864,7 +35799,7 @@ object Form1: TForm1
   end
   object Label7: TLabel
     StyledSettings = [Family]
-    Position.X = 335.000000000000000000
+    Position.X = 476.000000000000000000
     Position.Y = 525.000000000000000000
     RotationAngle = 270.000000000000000000
     Size.Width = 113.000000000000000000
@@ -35879,7 +35814,7 @@ object Form1: TForm1
   end
   object Label22: TLabel
     StyledSettings = [Family]
-    Position.X = 696.000000000000000000
+    Position.X = 792.000000000000000000
     Position.Y = 526.000000000000000000
     RotationAngle = 90.000000000000000000
     Size.Width = 97.000000000000000000
@@ -35894,8 +35829,8 @@ object Form1: TForm1
   end
   object Button11: TButton
     StyledSettings = [Family]
-    Position.X = 233.000000000000000000
-    Position.Y = 560.000000000000000000
+    Position.X = 385.000000000000000000
+    Position.Y = 499.000000000000000000
     Size.Width = 80.000000000000000000
     Size.Height = 22.000000000000000000
     Size.PlatformDefault = False
@@ -35908,8 +35843,8 @@ object Form1: TForm1
   end
   object Button10: TButton
     StyledSettings = [Family]
-    Position.X = 18.000000000000000000
-    Position.Y = 560.000000000000000000
+    Position.X = 385.000000000000000000
+    Position.Y = 540.000000000000000000
     Size.Width = 80.000000000000000000
     Size.Height = 22.000000000000000000
     Size.PlatformDefault = False
@@ -35921,10 +35856,10 @@ object Form1: TForm1
     OnClick = Button10Click
   end
   object ImageViewer1: TImageViewer
-    Position.X = 399.000000000000000000
-    Position.Y = 488.000000000000000000
-    Size.Width = 105.000000000000000000
-    Size.Height = 105.000000000000000000
+    Position.X = 551.000000000000000000
+    Position.Y = 486.000000000000000000
+    Size.Width = 106.000000000000000000
+    Size.Height = 107.000000000000000000
     Size.PlatformDefault = False
     TabOrder = 3
     Bitmap.PNG = {
@@ -36293,13 +36228,13 @@ object Form1: TForm1
       DD4B3B02AD476B3C04E5C37F26EE179BF2D5CEE6B4FF7EF43590329A8A09F0C6
       7F34F07F23FC2F4413082BF23096B20000000049454E44AE426082}
     MouseScaling = False
-    Viewport.Width = 101.000000000000000000
-    Viewport.Height = 101.000000000000000000
+    Viewport.Width = 102.000000000000000000
+    Viewport.Height = 103.000000000000000000
   end
   object Label45: TLabel
     StyledSettings = [Family]
-    Position.X = 537.000000000000000000
-    Position.Y = 470.000000000000000000
+    Position.X = 89.000000000000000000
+    Position.Y = 486.000000000000000000
     Size.Width = 48.000000000000000000
     Size.Height = 17.000000000000000000
     Size.PlatformDefault = False
@@ -36312,33 +36247,46 @@ object Form1: TForm1
   end
   object Label6: TLabel
     StyledSettings = [Family]
-    Position.X = 537.000000000000000000
-    Position.Y = 495.000000000000000000
+    Position.X = 18.000000000000000000
+    Position.Y = 515.000000000000000000
     Size.Width = 62.000000000000000000
     Size.Height = 17.000000000000000000
     Size.PlatformDefault = False
     TextSettings.Font.StyleExt = {00040000000200000004000000}
     TextSettings.FontColor = claAqua
     TextSettings.Trimming = None
-    Text = 'Brunsli'
+    Text = 'PackMP3'
     TabOrder = 21
   end
   object Label9: TLabel
     StyledSettings = [Family]
-    Position.X = 537.000000000000000000
-    Position.Y = 520.000000000000000000
+    Position.X = 18.000000000000000000
+    Position.Y = 545.000000000000000000
     Size.Width = 78.000000000000000000
     Size.Height = 17.000000000000000000
     Size.PlatformDefault = False
     TextSettings.Font.StyleExt = {00040000000200000004000000}
     TextSettings.FontColor = claAqua
     TextSettings.Trimming = None
-    Text = 'Mpz Slimmer'
+    Text = 'PackJPG'
     TabOrder = 20
   end
   object Label10: TLabel
     StyledSettings = [Family]
-    Position.X = 537.000000000000000000
+    Position.X = 145.000000000000000000
+    Position.Y = 515.000000000000000000
+    Size.Width = 62.000000000000000000
+    Size.Height = 17.000000000000000000
+    Size.PlatformDefault = False
+    TextSettings.Font.StyleExt = {00040000000200000004000000}
+    TextSettings.FontColor = claAqua
+    TextSettings.Trimming = None
+    Text = 'FLAC'
+    TabOrder = 19
+  end
+  object Label8: TLabel
+    StyledSettings = [Family]
+    Position.X = 145.000000000000000000
     Position.Y = 545.000000000000000000
     Size.Width = 62.000000000000000000
     Size.Height = 17.000000000000000000
@@ -36346,7 +36294,7 @@ object Form1: TForm1
     TextSettings.Font.StyleExt = {00040000000200000004000000}
     TextSettings.FontColor = claAqua
     TextSettings.Trimming = None
-    Text = 'Wavpack'
-    TabOrder = 19
+    Text = 'OggPre'
+    TabOrder = 18
   end
 end
